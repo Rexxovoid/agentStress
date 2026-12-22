@@ -1,0 +1,86 @@
+name: CI
+
+on:
+  push:
+    branches:
+      - main
+      - "feat/**"
+  pull_request:
+    branches:
+      - main
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  ci:
+    name: Lint, Test & Smoke Stress Benchmark
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up uv and Python 3.12
+        uses: astral-sh/setup-uv@v5
+        with:
+          enable-cache: true
+          python-version: "3.12"
+
+      - name: Install locked dependencies
+        run: uv sync --locked
+
+      - name: Run Ruff lint checks
+        run: uv run ruff check src tests
+
+      - name: Run unit test suite
+        run: uv run pytest -q
+
+      - name: Run end-to-end smoke stress test against mock server
+        shell: bash
+        run: |
+          set -euo pipefail
+          uv run agentstress mock-server --port 8099 > mock-server.log 2>&1 &
+          SERVER_PID=$!
+          trap 'kill "${SERVER_PID}" 2>/dev/null || true; wait "${SERVER_PID}" 2>/dev/null || true' EXIT
+
+          echo "Waiting for mock-server /api/health..."
+          for i in $(seq 1 30); do
+            if curl -fsS http://127.0.0.1:8099/api/health > /dev/null 2>&1; then
+              echo "mock-server is ready."
+              break
+            fi
+            if ! kill -0 "${SERVER_PID}" 2>/dev/null; then
+              echo "mock-server exited unexpectedly:"
+              cat mock-server.log
+              exit 1
+            fi
+            if [ "${i}" -eq 30 ]; then
+              echo "Timed out waiting for mock-server /api/health:"
+              cat mock-server.log
+              exit 1
+            fi
+            sleep 0.5
+          done
+
+          uv run agentstress run presets/orderagent_smoke.yaml \
+            --url http://127.0.0.1:8099 \
+            --duration 5 \
+            --vus 3 \
+            --fail-on-slo \
+            --no-progress
+
+      - name: Upload stress test reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: agentstress-smoke-reports
+          path: |
+            reports/
+            mock-server.log
+          if-no-files-found: ignore
+          retention-days: 14
