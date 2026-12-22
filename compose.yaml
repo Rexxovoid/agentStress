@@ -1,0 +1,57 @@
+services:
+  mock-target:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: agentstress:local
+    command:
+      - agentstress
+      - mock-server
+      - --host
+      - 0.0.0.0
+      - --port
+      - "8099"
+    ports:
+      - "8099:8099"
+    environment:
+      AGENTSTRESS_PORT: "8099"
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8099/api/health', timeout=2)"
+      interval: 5s
+      timeout: 3s
+      retries: 10
+      start_period: 3s
+    restart: unless-stopped
+
+  stress-runner:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: agentstress:local
+    profiles:
+      - runner
+    depends_on:
+      mock-target:
+        condition: service_healthy
+    healthcheck:
+      disable: true
+    command:
+      - agentstress
+      - run
+      - presets/orderagent_smoke.yaml
+      - --url
+      - http://mock-target:8099
+      - --duration
+      - "15"
+      - --vus
+      - "5"
+      - --fail-on-slo
+      - --no-progress
+    volumes:
+      - ./reports:/app/reports
+    environment:
+      LLM_GATEWAY_API_KEY: ${LLM_GATEWAY_API_KEY:-}
