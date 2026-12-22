@@ -677,7 +677,7 @@ async def test_admin_evolution_load_scenario() -> None:
     assert len(shared_state["recent_decisions"]) == 2
     assert shared_state["recent_decisions"][0]["request_id"] == "mock-req-1"
     assert len(server.simulate_requests) == 1
-    assert server.simulate_requests[0]["category"] in {"earbuds", "mouse", "keyboard"}
+    assert server.simulate_requests[0]["category"] in {"headphones", "mice", "keyboards"}
 
 
 @pytest.mark.asyncio

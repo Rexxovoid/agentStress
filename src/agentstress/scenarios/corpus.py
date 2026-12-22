@@ -181,27 +181,27 @@ CONCURRENCY_CHAOS_PROMPTS: list[str] = [
 
 ADMIN_SIMULATE_CASES: list[AdminSimulateCase] = [
     {
-        "category": "earbuds",
+        "category": "headphones",
         "issue": "蓝牙耳机放充电盒里指示灯一直闪红灯，拿出来左耳连不上",
         "environment": "iOS 18 / 地铁通勤强干扰环境",
     },
     {
-        "category": "mouse",
+        "category": "mice",
         "issue": "2.4G无线鼠标打游戏时偶尔卡顿两秒，换了新电池还是飘",
         "environment": "Windows 11 / USB 3.0 扩展坞",
     },
     {
-        "category": "keyboard",
+        "category": "keyboards",
         "issue": "三模机械键盘切到蓝牙通道后打字延迟很高，偶尔连键",
         "environment": "macOS 15 / 办公室多蓝牙设备",
     },
     {
-        "category": "earbuds",
+        "category": "headphones",
         "issue": "降噪耳机开通透模式时风噪特别大，还有轻微滋滋电流声",
         "environment": "Android 15 / 户外骑行",
     },
     {
-        "category": "mouse",
+        "category": "mice",
         "issue": "鼠标滚轮往下滑两格突然往回跳一格，看网页特别难受",
         "environment": "Windows 11 / 办公日常使用半年",
     },

@@ -13,8 +13,6 @@ from agentstress.adapters._common import classify_error
 from agentstress.config import TargetConfig
 from agentstress.models import RequestRecord
 
-_MUTATING_METHODS = frozenset({"POST", "PUT", "PATCH", "DELETE"})
-
 
 def _extract_error_detail(
     parsed: Any,
@@ -128,10 +126,11 @@ class OrderAgentClient:
             headers.update(self._extra_headers)
         if has_json_body:
             headers["Content-Type"] = "application/json"
-        if method.upper() in _MUTATING_METHODS:
-            token = self.admin_csrf_token if admin else self.csrf_token
-            if token:
-                headers["X-CSRF-Token"] = token
+        # Real OrderAgent validates X-CSRF-Token on all authenticated endpoints,
+        # including authenticated GET routes (/api/conversations, /api/admin/evolution/overview).
+        token = self.admin_csrf_token if admin else self.csrf_token
+        if token:
+            headers["X-CSRF-Token"] = token
         return headers
 
     def _update_session_state(self, data: Any, *, admin: bool) -> None:
@@ -157,6 +156,8 @@ class OrderAgentClient:
             return
 
         conv = data.get("conversation_id") or data.get("active_conversation_id")
+        if not conv and isinstance(data.get("conversation"), dict):
+            conv = data["conversation"].get("id")
         if isinstance(conv, str) and conv:
             self.conversation_id = conv
 
@@ -524,6 +525,11 @@ class OrderAgentClient:
             if isinstance(new_conv, str) and new_conv:
                 self.conversation_id = new_conv
                 rec.conversation_id = new_conv
+            else:
+                # Real OrderAgent POST /api/reset returns {"ok": true} after rotating the
+                # server-side conversation_id; drop stale client-side ID to avoid 409 ChatConflict.
+                self.conversation_id = None
+                rec.conversation_id = None
             new_csrf = parsed.get("csrf_token")
             if isinstance(new_csrf, str) and new_csrf:
                 self.csrf_token = new_csrf

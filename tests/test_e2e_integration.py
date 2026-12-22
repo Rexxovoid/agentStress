@@ -233,3 +233,52 @@ def test_full_e2e_llm_gateway_sse_streaming_cli_run(tmp_path: Path, stream_token
         assert summary.streaming_ttft.p95_ms > 0
         assert summary.avg_tokens_per_second is not None
         assert summary.avg_tokens_per_second > 0
+
+
+async def test_orderagent_client_clears_conversation_on_reset_and_sends_csrf_on_get() -> None:
+    """Real OrderAgent returns {'ok': true} from /api/reset and checks CSRF on GET routes."""
+    seen_headers: list[tuple[str, str, str | None]] = []
+    seen_chat_bodies: list[dict[str, object]] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        seen_headers.append(
+            (request.method, request.url.path, request.headers.get("x-csrf-token"))
+        )
+        if request.url.path == "/api/session":
+            return httpx.Response(
+                200,
+                json={
+                    "authenticated": True,
+                    "username": "demo_u1",
+                    "csrf_token": "tok-real-csrf",
+                    "conversation": {"id": "a" * 32},
+                },
+            )
+        if request.url.path == "/api/reset":
+            return httpx.Response(200, json={"ok": True})
+        if request.url.path == "/api/chat":
+            seen_chat_bodies.append(json.loads(request.content.decode("utf-8")))
+            return httpx.Response(
+                200,
+                json={"answer": "好的", "conversation_id": "b" * 32, "request_id": "r1"},
+            )
+        if request.url.path == "/api/conversations":
+            return httpx.Response(200, json={"items": [], "has_more": False})
+        return httpx.Response(404)
+
+    from agentstress.adapters import OrderAgentClient
+
+    async with OrderAgentClient(
+        "http://127.0.0.1:8000", transport=httpx.MockTransport(handler)
+    ) as client:
+        await client.fetch_session("run-1", 0, 0, "test")
+        assert client.conversation_id == "a" * 32
+        await client.reset("run-1", 0, 1, "test")
+        assert client.conversation_id is None
+        rec_chat, _ = await client.chat("run-1", 0, 1, "test", "我的耳机没声音了")
+        assert rec_chat.success
+        assert "conversation_id" not in seen_chat_bodies[0]
+        assert client.conversation_id == "b" * 32
+        await client.list_conversations("run-1", 0, 1, "test")
+        get_conv = [h for h in seen_headers if h[1] == "/api/conversations"][0]
+        assert get_conv[2] == "tok-real-csrf"
