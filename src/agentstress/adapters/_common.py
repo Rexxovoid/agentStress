@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import json
+import ssl
+from functools import lru_cache
 from pathlib import Path
 from typing import Any
 
@@ -10,6 +12,25 @@ import httpx
 
 from agentstress.config import AccountCredential
 from agentstress.models import ErrorCategory
+
+
+@lru_cache(maxsize=1)
+def _cached_default_ssl_context() -> ssl.SSLContext:
+    """Build and cache one process-wide default SSLContext.
+
+    Avoids repeated synchronous OS root-CA store loads inside the asyncio event loop
+    when spawning many per-VU ``httpx.AsyncClient`` instances concurrently.
+    """
+    return ssl.create_default_context()
+
+
+def resolve_httpx_verify(verify_tls: bool, base_url: str = "") -> ssl.SSLContext | bool:
+    """Return a cached SSLContext (or False for plain HTTP / disabled TLS verify)."""
+    if not verify_tls:
+        return False
+    if base_url.lower().startswith("http://"):
+        return False
+    return _cached_default_ssl_context()
 
 _STATUS_ERROR_MAP: dict[int, ErrorCategory] = {
     401: "http_401",

@@ -10,7 +10,7 @@ from typing import Any
 
 import httpx
 
-from agentstress.adapters._common import classify_error
+from agentstress.adapters._common import classify_error, resolve_httpx_verify
 from agentstress.config import TargetConfig
 from agentstress.models import ErrorCategory, RequestRecord, StreamingMetrics
 
@@ -106,7 +106,7 @@ class OpenAIGatewayClient:
             base_url=self.base_url,
             timeout=timeout,
             limits=limits,
-            verify=verify_tls,
+            verify=resolve_httpx_verify(verify_tls, self.base_url),
             transport=transport,
         )
 

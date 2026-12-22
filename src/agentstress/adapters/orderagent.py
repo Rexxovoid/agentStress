@@ -9,7 +9,7 @@ from urllib.parse import quote
 
 import httpx
 
-from agentstress.adapters._common import classify_error
+from agentstress.adapters._common import classify_error, resolve_httpx_verify
 from agentstress.config import TargetConfig
 from agentstress.models import RequestRecord
 
@@ -77,7 +77,7 @@ class OrderAgentClient:
             base_url=self.base_url,
             timeout=timeout,
             limits=limits,
-            verify=verify_tls,
+            verify=resolve_httpx_verify(verify_tls, self.base_url),
             cookies=httpx.Cookies(),
             transport=transport,
         )

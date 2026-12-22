@@ -241,6 +241,7 @@ docker compose --profile runner run --rm stress-runner
    - **白盒日志关联**：服务端日志匹配率 **100%**（精准拆分出服务端 `server_turn_ms` P50 `8.1ms` vs 客户端网络排队 `client_overhead_ms` P50 `10.2ms`）；
    - **SLO 门禁**：**4/4 全部 PASS**，7 份产物全部生成校验通过。
    - **联调期间捕获并修复的 3 项真实协议差异**（提交 `a22a4b1`）：真实 OrderAgent 认证 `GET` 路由强校验 `X-CSRF-Token`、`POST /api/reset` 仅返回 `{"ok": true}` 须清空客户端旧 `conversation_id`、`ADMIN_SIMULATE_CASES` 枚举强约束 `headphones/mice/keyboards`。
+   - **自观测监控捕获的客户端性能瓶颈**（分支 `perf/cache-ssl-context-event-loop`）：`EventLoopMonitor` 在高并发 open-loop 场景下捕获到 Windows 每次新建 `httpx.AsyncClient(verify=True)` 同步调用 `ssl.create_default_context()` 阻塞事件循环（~50–100ms/次），通过进程级缓存 `SSLContext`（`resolve_httpx_verify`）彻底消除压测端自发卡顿。
 
 ---
 
