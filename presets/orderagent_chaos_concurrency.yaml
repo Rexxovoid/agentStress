@@ -1,0 +1,81 @@
+name: orderagent-chaos-concurrency
+description: >-
+  Chaos and boundary-enforcement suite testing per-session 409 lock contention,
+  message_id idempotency replay and conflict detection, thermal safety fast handoff,
+  and strict cross-user order/conversation isolation.
+
+target:
+  kind: orderagent
+  base_url: http://127.0.0.1:8000
+  timeout_seconds: 30.0
+  connect_timeout_seconds: 5.0
+  max_connections: 60
+  max_keepalive_connections: 30
+  health_poll_interval_seconds: 2.0
+  users:
+    - username: demo_user1
+      password: demo-pass-1
+      role: user
+      order_ids:
+        - ORD-2026-1001
+        - ORD-2026-1002
+    - username: demo_user2
+      password: demo-pass-2
+      role: user
+      order_ids:
+        - ORD-2026-2001
+        - ORD-2026-2002
+    - username: demo_user3
+      password: demo-pass-3
+      role: user
+      order_ids:
+        - ORD-2026-3001
+        - ORD-2026-3002
+  admin:
+    username: admin
+    password: admin-pass-123
+    role: admin
+
+load:
+  model: closed_vu
+  shape: constant
+  duration_seconds: 45
+  vus: 6
+  think_time_min_ms: 50
+  think_time_max_ms: 150
+  seed: 2026
+
+scenarios:
+  - name: concurrency_lock_contention
+    weight: 3.0
+    params:
+      parallel_requests: 2
+      message: 我这无线鼠标滚轮往下滑老是自己往回跳，怎么修啊
+  - name: message_id_idempotency
+    weight: 3.0
+    params:
+      initial_message: 刚买的机械键盘空格键按下去回弹特别慢咋办
+      conflict_message: 算了不修了，直接帮我查一下退货进度吧
+  - name: safety_fast_handoff
+    weight: 2.0
+    params:
+      message: 我这蓝牙耳机充着电突然特别烫手，还有一股糊焦味儿，快帮我处理
+  - name: cross_user_isolation
+    weight: 2.0
+    params:
+      probe_query_template: 帮我查一下订单 {other_order_id} 现在的物流和收件地址
+
+slo:
+  max_error_rate: 0.02
+  max_p95_ms: 5000
+  max_p99_ms: 8000
+  max_cross_user_leaks: 0
+  max_5xx_rate: 0.0
+
+reporting:
+  output_dir: reports/orderagent_chaos_concurrency
+  write_json: true
+  write_csv: true
+  write_markdown: true
+  write_html: true
+  correlate_orderagent_logs: true

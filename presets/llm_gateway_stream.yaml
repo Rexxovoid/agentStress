@@ -1,0 +1,61 @@
+name: llm-gateway-stream
+description: >-
+  OpenAI-compatible SSE streaming stress plan targeting LLM Gateways with token-level
+  TTFT, TPOT, and ITL latency decomposition and streaming throughput SLO enforcement.
+
+target:
+  kind: llm_gateway
+  base_url: http://127.0.0.1:8099
+  timeout_seconds: 60.0
+  connect_timeout_seconds: 10.0
+  max_connections: 100
+  max_keepalive_connections: 50
+  api_key_env: LLM_GATEWAY_API_KEY
+  model: deepseek-chat
+  chat_path: /v1/chat/completions
+  stream: true
+  extra_headers:
+    X-Client-Suite: agentstress
+
+load:
+  model: open_rps
+  shape: constant
+  duration_seconds: 60
+  vus: 10
+  rps: 4.0
+  max_open_concurrency: 50
+  poisson_arrivals: true
+  think_time_min_ms: 50
+  think_time_max_ms: 200
+  seed: 42
+
+scenarios:
+  - name: llm_gateway_stream
+    weight: 1.0
+    params:
+      max_tokens: 128
+      temperature: 0.2
+      metrics:
+        - TTFT
+        - TPOT
+        - ITL
+      prompts:
+        - 我这蓝牙耳机左耳突然没声音了咋办，帮我列几个最快的排查步骤
+        - 刚买的无线鼠标玩游戏偶尔飘移还连点，质保期内怎么申请换新
+        - 机械键盘茶轴用了半年空格键回弹发黏，在家自己能清理吗
+
+slo:
+  max_error_rate: 0.02
+  max_p95_ms: 6000
+  max_p99_ms: 10000
+  max_ttft_p95_ms: 800
+  min_rps: 1.5
+  max_5xx_rate: 0.01
+
+reporting:
+  output_dir: reports/llm_gateway_stream
+  write_json: true
+  write_csv: true
+  write_markdown: true
+  write_html: true
+  correlate_orderagent_logs: false
