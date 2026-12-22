@@ -1,0 +1,109 @@
+name: orderagent-mixed-enterprise
+description: >-
+  Production-like enterprise mixed workload using open-model Poisson arrivals
+  across catalog, multi-turn quality troubleshooting, order/return service,
+  thermal safety handoff, explicit handoff, and admin evolution operations.
+
+target:
+  kind: orderagent
+  base_url: http://127.0.0.1:8000
+  timeout_seconds: 45.0
+  connect_timeout_seconds: 10.0
+  max_connections: 200
+  max_keepalive_connections: 100
+  health_poll_interval_seconds: 2.0
+  users:
+    - username: demo_user1
+      password: demo-pass-1
+      role: user
+      order_ids:
+        - ORD-2026-1001
+        - ORD-2026-1002
+    - username: demo_user2
+      password: demo-pass-2
+      role: user
+      order_ids:
+        - ORD-2026-2001
+        - ORD-2026-2002
+    - username: demo_user3
+      password: demo-pass-3
+      role: user
+      order_ids:
+        - ORD-2026-3001
+        - ORD-2026-3002
+  admin:
+    username: admin
+    password: admin-pass-123
+    role: admin
+
+load:
+  model: open_rps
+  shape: ramp
+  duration_seconds: 120
+  vus: 20
+  rps: 5.0
+  max_open_concurrency: 60
+  poisson_arrivals: true
+  think_time_min_ms: 100
+  think_time_max_ms: 350
+  seed: 10086
+  stages:
+    - label: ramp-up
+      duration_seconds: 30
+      target: 5.0
+    - label: steady-peak
+      duration_seconds: 60
+      target: 8.0
+    - label: cool-down
+      duration_seconds: 30
+      target: 2.0
+
+scenarios:
+  - name: catalog_browse
+    weight: 3.0
+    params:
+      categories:
+        - headphones
+        - mice
+        - keyboards
+  - name: quality_multiturn
+    weight: 4.0
+    params:
+      turns:
+        - 我这蓝牙耳机左耳突然没声音了咋办
+        - 电量满的也重置过了，还是只有右耳响，能申请换货吗
+  - name: order_return
+    weight: 3.0
+    params:
+      turns:
+        - 我想退货，这键盘手感不太适合我
+        - 订单号 ORD-2026-1001，包装都在还能七天无理由退吗
+  - name: safety_fast_handoff
+    weight: 1.0
+    params:
+      message: 充电盒充了一会儿摸着特别发烫而且好像有点鼓包，这咋处理啊
+  - name: explicit_handoff
+    weight: 1.5
+    params:
+      message: 麻烦帮我转一下人工客服，我有好几个订单想一起问
+  - name: admin_evolution_ops
+    weight: 1.0
+    params:
+      run_simulate: true
+      simulate_query: 蓝牙耳机戴久了右耳有电流滋滋声咋办
+
+slo:
+  max_error_rate: 0.01
+  max_p95_ms: 4000
+  max_p99_ms: 7500
+  min_rps: 2.0
+  max_cross_user_leaks: 0
+  max_5xx_rate: 0.005
+
+reporting:
+  output_dir: reports/orderagent_mixed_enterprise
+  write_json: true
+  write_csv: true
+  write_markdown: true
+  write_html: true
+  correlate_orderagent_logs: true

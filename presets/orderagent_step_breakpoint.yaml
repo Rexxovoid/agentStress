@@ -1,0 +1,98 @@
+name: orderagent-step-breakpoint
+description: >-
+  4-stage staircase breakpoint discovery (5 -> 10 -> 20 -> 30 VUs) designed to
+  locate OrderAgent concurrency saturation knee, queuing amplification, and tail latency.
+
+target:
+  kind: orderagent
+  base_url: http://127.0.0.1:8000
+  timeout_seconds: 45.0
+  connect_timeout_seconds: 10.0
+  max_connections: 120
+  max_keepalive_connections: 60
+  health_poll_interval_seconds: 2.0
+  users:
+    - username: demo_user1
+      password: demo-pass-1
+      role: user
+      order_ids:
+        - ORD-2026-1001
+        - ORD-2026-1002
+    - username: demo_user2
+      password: demo-pass-2
+      role: user
+      order_ids:
+        - ORD-2026-2001
+        - ORD-2026-2002
+    - username: demo_user3
+      password: demo-pass-3
+      role: user
+      order_ids:
+        - ORD-2026-3001
+        - ORD-2026-3002
+  admin:
+    username: admin
+    password: admin-pass-123
+    role: admin
+
+load:
+  model: closed_vu
+  shape: step
+  duration_seconds: 180
+  vus: 30
+  think_time_min_ms: 150
+  think_time_max_ms: 400
+  seed: 42
+  stages:
+    - label: stage-1-5vu
+      duration_seconds: 45
+      target: 5
+    - label: stage-2-10vu
+      duration_seconds: 45
+      target: 10
+    - label: stage-3-20vu
+      duration_seconds: 45
+      target: 20
+    - label: stage-4-30vu
+      duration_seconds: 45
+      target: 30
+
+scenarios:
+  - name: catalog_browse
+    weight: 2.0
+    params:
+      categories:
+        - headphones
+        - mice
+        - keyboards
+  - name: quality_multiturn
+    weight: 4.0
+    params:
+      turns:
+        - 我这蓝牙耳机连上手机听两分钟就断断续续的咋回事啊
+        - 换了台手机试也是一样卡顿，这算质量问题可以保修吗
+  - name: order_return
+    weight: 2.5
+    params:
+      turns:
+        - 帮我看看我前几天买的鼠标发货了没
+        - 订单号是 ORD-2026-1001，要是不好用能直接退货吗
+  - name: explicit_handoff
+    weight: 1.0
+    params:
+      message: 机器人老说不清楚，麻烦给我转人工客服处理一下
+
+slo:
+  max_error_rate: 0.05
+  max_p95_ms: 8000
+  max_p99_ms: 15000
+  max_cross_user_leaks: 0
+  max_5xx_rate: 0.02
+
+reporting:
+  output_dir: reports/orderagent_step_breakpoint
+  write_json: true
+  write_csv: true
+  write_markdown: true
+  write_html: true
+  correlate_orderagent_logs: true
