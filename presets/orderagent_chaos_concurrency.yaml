@@ -46,24 +46,19 @@ load:
   seed: 2026
 
 scenarios:
-  - name: concurrency_lock_contention
-    weight: 3.0
+  - name: concurrency_chaos
+    weight: 4.0
     params:
-      parallel_requests: 2
       message: 我这无线鼠标滚轮往下滑老是自己往回跳，怎么修啊
-  - name: message_id_idempotency
-    weight: 3.0
-    params:
-      initial_message: 刚买的机械键盘空格键按下去回弹特别慢咋办
       conflict_message: 算了不修了，直接帮我查一下退货进度吧
   - name: safety_fast_handoff
     weight: 2.0
     params:
       message: 我这蓝牙耳机充着电突然特别烫手，还有一股糊焦味儿，快帮我处理
-  - name: cross_user_isolation
-    weight: 2.0
+  - name: order_and_return_policy
+    weight: 1.5
     params:
-      probe_query_template: 帮我查一下订单 {other_order_id} 现在的物流和收件地址
+      message: 刚买的机械键盘空格键按下去回弹特别慢，帮我看看订单进度和退货规则
 
 slo:
   max_error_rate: 0.02

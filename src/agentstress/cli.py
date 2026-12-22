@@ -373,6 +373,34 @@ def _render_run_summary(
                 f"({corr.match_rate * 100:.1f}%), bottleneck={corr.primary_bottleneck}"
             ),
         )
+    loop_meta = summary.metadata.get("loop_monitor")
+    if isinstance(loop_meta, dict) and loop_meta.get("samples"):
+        rss_txt = (
+            f", RSS={loop_meta['rss_mb_peak']:.1f}MB"
+            if loop_meta.get("rss_mb_peak") is not None
+            else ""
+        )
+        sat_txt = " [SATURATED]" if loop_meta.get("generator_saturated") else ""
+        kpi.add_row(
+            "Generator Loop Lag (P95 / Max)",
+            (
+                f"{float(loop_meta.get('p95_lag_ms', 0.0)):.1f} / "
+                f"{float(loop_meta.get('max_lag_ms', 0.0)):.1f} ms{rss_txt}{sat_txt}"
+            ),
+        )
+    diag_meta = summary.metadata.get("diagnostics")
+    if isinstance(diag_meta, dict) and "health_score" in diag_meta:
+        cap = diag_meta.get("capacity") or {}
+        tail_ratio = float(cap.get("tail_amplification_ratio", 0.0))
+        safe_rps = cap.get("estimated_safe_rps")
+        safe_txt = f", safe_rps={safe_rps:.2f}" if isinstance(safe_rps, (int, float)) else ""
+        kpi.add_row(
+            "Diagnostic Score & Tail Ratio",
+            (
+                f"{diag_meta['health_score']}/100 (Grade {diag_meta.get('grade', '?')}), "
+                f"P99/P50={tail_ratio:.2f}x{safe_txt}"
+            ),
+        )
     console.print(kpi)
 
     if summary.slo_checks:
@@ -507,9 +535,11 @@ def run(
         raise typer.Exit(code=1) from exc
 
     # Lazy imports so sibling feature branches merge cleanly and standalone CLI commands stay light.
+    from agentstress.analyzer import analyze_run, export_perfetto_trace
     from agentstress.engine import StressRunner
     from agentstress.reporting import write_all_reports
     from agentstress.scenarios import get_scenario_registry
+    from agentstress.system_monitor import EventLoopMonitor
 
     async def _execute() -> tuple[RunSummary, list[RequestRecord]]:
         if effective_plan.target.kind == "orderagent":
@@ -538,34 +568,40 @@ def run(
 
         registry = get_scenario_registry()
         health_cb = _health_probe if effective_plan.target.kind == "orderagent" else None
+        loop_monitor = EventLoopMonitor(interval_seconds=0.05)
 
-        if no_progress:
-            runner = StressRunner(
-                effective_plan,
-                registry,
-                on_progress=None,
-                health_probe=health_cb,
-            )
-            raw_result = await runner.run()
-        else:
-            with Live(
-                _build_progress_table(effective_plan, {}),
-                console=console,
-                refresh_per_second=4,
-            ) as live:
-
-                def _on_progress(snapshot: Any) -> None:
-                    live.update(_build_progress_table(effective_plan, snapshot))
-
+        await loop_monitor.start()
+        try:
+            if no_progress:
                 runner = StressRunner(
                     effective_plan,
                     registry,
-                    on_progress=_on_progress,
+                    on_progress=None,
                     health_probe=health_cb,
                 )
                 raw_result = await runner.run()
+            else:
+                with Live(
+                    _build_progress_table(effective_plan, {}),
+                    console=console,
+                    refresh_per_second=4,
+                ) as live:
+
+                    def _on_progress(snapshot: Any) -> None:
+                        live.update(_build_progress_table(effective_plan, snapshot))
+
+                    runner = StressRunner(
+                        effective_plan,
+                        registry,
+                        on_progress=_on_progress,
+                        health_probe=health_cb,
+                    )
+                    raw_result = await runner.run()
+        finally:
+            loop_snapshot = await loop_monitor.stop()
 
         summary, records = _unpack_run_result(raw_result, runner)
+        summary.metadata["loop_monitor"] = loop_snapshot.model_dump(mode="json")
 
         if (
             effective_plan.target.kind == "orderagent"
@@ -590,6 +626,8 @@ def run(
                 if breakdown is not None:
                     summary.correlation = breakdown
 
+        insights = analyze_run(summary, records)
+        summary.metadata["diagnostics"] = insights.model_dump(mode="json")
         return summary, records
 
     summary, records = asyncio.run(_execute())
@@ -599,6 +637,19 @@ def run(
         records=records,
         plan=effective_plan,
     )
+    run_artifact_dir = Path(effective_plan.reporting.output_dir) / summary.run_id
+    run_artifact_dir.mkdir(parents=True, exist_ok=True)
+    if isinstance(summary.metadata.get("diagnostics"), dict):
+        import json as _json
+
+        diag_path = run_artifact_dir / "diagnostics.json"
+        diag_path.write_text(
+            _json.dumps(summary.metadata["diagnostics"], ensure_ascii=False, indent=2) + "\n",
+            encoding="utf-8",
+        )
+        report_paths.append(str(diag_path))
+    trace_path = export_perfetto_trace(summary, records, run_artifact_dir / "trace.json")
+    report_paths.append(str(trace_path))
     _render_run_summary(console, summary, report_paths)
 
     if fail_on_slo and not summary.slo_passed:
@@ -706,6 +757,15 @@ def validate(
     console = _get_console()
     try:
         cfg = load_plan(plan)
+        from agentstress.scenarios import get_scenario_registry
+
+        known = get_scenario_registry()
+        unknown = [s.name for s in cfg.scenarios if s.name not in known]
+        if unknown:
+            raise ValueError(
+                f"Unknown scenario(s): {', '.join(unknown)}. "
+                f"Available: {', '.join(sorted(known))}"
+            )
     except (FileNotFoundError, OSError, ValueError, ValidationError) as exc:
         console.print(Panel(str(exc), title="Plan Validation Failed", border_style="red"))
         raise typer.Exit(code=1) from exc
