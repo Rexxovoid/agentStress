@@ -1,0 +1,44 @@
+[project]
+name = "agentstress"
+version = "0.1.0"
+description = "Enterprise-grade load, concurrency, chaos, and latency-decomposition stress testing suite for AI Agents (OrderAgent) and OpenAI-compatible LLM Gateways."
+readme = "README.md"
+requires-python = ">=3.12"
+dependencies = [
+    "httpx>=0.28.1,<1",
+    "pydantic>=2.10.0,<3",
+    "pyyaml>=6.0.2,<7",
+    "typer>=0.15.0,<1",
+    "rich>=13.9.0,<15",
+    "fastapi>=0.115.0,<1",
+    "uvicorn>=0.34.0,<1",
+]
+
+[project.scripts]
+agentstress = "agentstress.cli:app"
+
+[dependency-groups]
+dev = [
+    "pytest>=8.3.0,<10",
+    "pytest-asyncio>=0.25.0,<2",
+    "ruff>=0.9.0,<1",
+]
+
+[build-system]
+requires = ["hatchling>=1.27,<2"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/agentstress"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+asyncio_mode = "auto"
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B"]
+ignore = ["B008"]
