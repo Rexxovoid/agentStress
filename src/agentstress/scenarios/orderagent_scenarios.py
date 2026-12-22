@@ -381,10 +381,19 @@ class QualityMultiturnScenario(_BaseOrderAgentScenario):
 
         rng = self._rng(ctx)
         flow = rng.choice(QUALITY_MULTITURN_FLOWS)
-        requested_turns = int(ctx.params.get("turns", len(flow["turns"])))
-        turn_count = max(2, min(requested_turns, len(flow["turns"])))
+        raw_turns = ctx.params.get("turns")
+        if isinstance(raw_turns, list) and raw_turns:
+            turn_messages = [str(m) for m in raw_turns if str(m).strip()]
+            flow_id = str(ctx.params.get("flow_id", "custom_yaml"))
+            flow_category = str(ctx.params.get("category", "custom"))
+        else:
+            requested_turns = int(raw_turns) if raw_turns is not None else len(flow["turns"])
+            turn_count = max(2, min(requested_turns, len(flow["turns"])))
+            turn_messages = list(flow["turns"][:turn_count])
+            flow_id = flow["id"]
+            flow_category = flow["category"]
 
-        for turn_idx, message in enumerate(flow["turns"][:turn_count], start=1):
+        for turn_idx, message in enumerate(turn_messages, start=1):
             msg_id = f"{ctx.run_id}-vu{ctx.vu_id}-it{ctx.iteration}-mt{turn_idx}"
             rec_chat, _ = await client.chat(
                 ctx.run_id,
@@ -396,8 +405,8 @@ class QualityMultiturnScenario(_BaseOrderAgentScenario):
                 step=f"chat_turn_{turn_idx}",
                 tags={
                     "turn": str(turn_idx),
-                    "flow_id": flow["id"],
-                    "category": flow["category"],
+                    "flow_id": flow_id,
+                    "category": flow_category,
                 },
             )
             self._emit_and_append(ctx, rec_chat, records)
@@ -427,7 +436,12 @@ class SafetyFastHandoffScenario(_BaseOrderAgentScenario):
             return records
 
         rng = self._rng(ctx)
-        query = rng.choice(SAFETY_RISK_QUERIES)
+        custom_msg = ctx.params.get("message")
+        query = (
+            str(custom_msg).strip()
+            if isinstance(custom_msg, str) and custom_msg.strip()
+            else rng.choice(SAFETY_RISK_QUERIES)
+        )
         msg_id = f"{ctx.run_id}-vu{ctx.vu_id}-it{ctx.iteration}-safety"
 
         rec_chat, data = await client.chat(
@@ -479,7 +493,12 @@ class ExplicitHandoffScenario(_BaseOrderAgentScenario):
             return records
 
         rng = self._rng(ctx)
-        query = rng.choice(EXPLICIT_HANDOFF_QUERIES)
+        custom_msg = ctx.params.get("message")
+        query = (
+            str(custom_msg).strip()
+            if isinstance(custom_msg, str) and custom_msg.strip()
+            else rng.choice(EXPLICIT_HANDOFF_QUERIES)
+        )
         msg_id = f"{ctx.run_id}-vu{ctx.vu_id}-it{ctx.iteration}-handoff"
 
         rec_chat, data = await client.chat(

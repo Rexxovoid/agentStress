@@ -71,7 +71,7 @@ scenarios:
       turns:
         - 我这蓝牙耳机连上手机听两分钟就断断续续的咋回事啊
         - 换了台手机试也是一样卡顿，这算质量问题可以保修吗
-  - name: order_return
+  - name: order_and_return_policy
     weight: 2.5
     params:
       turns:

@@ -72,7 +72,7 @@ scenarios:
       turns:
         - 我这蓝牙耳机左耳突然没声音了咋办
         - 电量满的也重置过了，还是只有右耳响，能申请换货吗
-  - name: order_return
+  - name: order_and_return_policy
     weight: 3.0
     params:
       turns:
@@ -86,7 +86,7 @@ scenarios:
     weight: 1.5
     params:
       message: 麻烦帮我转一下人工客服，我有好几个订单想一起问
-  - name: admin_evolution_ops
+  - name: admin_evolution_load
     weight: 1.0
     params:
       run_simulate: true
