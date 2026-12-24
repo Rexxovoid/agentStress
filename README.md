@@ -3,7 +3,7 @@
 > Enterprise-grade load, concurrency chaos, white-box latency decomposition, and SLO benchmarking platform for **AI Agents ([OrderAgent](https://github.com/Rexxovoid/customer-service-AgentV1))** and **OpenAI-compatible LLM Gateways**.
 
 [![Python 3.12](https://img.shields.io/badge/python-3.12-blue.svg)](https://www.python.org/)
-[![Tests](https://img.shields.io/badge/tests-121%20passed-brightgreen.svg)](#verification)
+[![Tests](https://img.shields.io/badge/tests-128%20passed-brightgreen.svg)](#verification)
 [![Ruff](https://img.shields.io/badge/linter-ruff-000000.svg)](#verification)
 
 ---
@@ -63,10 +63,14 @@ uv run agentstress mock-server --port 8099 --latency-ms 25 --log-dir reports/moc
 # 4. Run OrderAgent smoke test with white-box correlation & SLO gate (Terminal 2)
 uv run agentstress run presets/orderagent_smoke.yaml --url http://127.0.0.1:8099 --log-dir reports/mock_logs --fail-on-slo
 
-# 5. Run OpenAI SSE streaming stress test
+# 5. Run OpenAI SSE streaming stress test (targets llmGateWay :9000 by default; override --url for mock :8099)
 uv run agentstress run presets/llm_gateway_stream.yaml --url http://127.0.0.1:8099 --duration 15 --rps 5 --fail-on-slo
 
-# 6. Compare two runs (A/B regression diff)
+# 6. Run Tri-Project (OrderAgent :8000 + llmGateWay :9000) one-click smoke presets
+uv run agentstress run presets/trilogy_local_smoke.yaml --fail-on-slo
+uv run agentstress run presets/trilogy_gateway_direct.yaml --fail-on-slo
+
+# 7. Compare two runs (A/B regression diff)
 uv run agentstress compare reports/<baseline>/summary.json reports/<candidate>/summary.json --out reports/diff.md
 ```
 
@@ -78,7 +82,7 @@ Detailed architecture rationale, OrderAgent & LLM Gateway integration guides, pr
 
 ```powershell
 uv run ruff check src tests   # 0 errors
-uv run pytest -q              # 121 passed, 0 warnings
+uv run pytest -q              # 128 passed, 0 warnings
 ```
 
 Verified live against both the built-in dual-mode mock server and a real isolated `OrderAgent` (`FastAPI` + `LangGraph` + `SQLite`) instance (`282 requests`, `0.00%` unexpected errors, `45.37 RPS`, `42/42` expected `409` lock/conflict chaos checks, `100%` white-box server log match, `4/4` SLO gates passed).

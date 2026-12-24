@@ -60,6 +60,7 @@ def apply_cli_overrides(
     model: str | None = None,
     output_dir: str | Path | None = None,
     log_dir: str | Path | None = None,
+    credentials_file: str | Path | None = None,
 ) -> StressPlanConfig:
     """Apply CLI flag overrides cleanly onto a StressPlanConfig and revalidate."""
     data = plan.model_dump()
@@ -85,6 +86,10 @@ def apply_cli_overrides(
         data["reporting"]["output_dir"] = str(output_dir)
     if log_dir is not None:
         data["target"]["orderagent_log_dir"] = str(log_dir)
+    if credentials_file is not None:
+        data["target"]["credentials_file"] = str(credentials_file)
+        data["target"]["users"] = []
+        data["target"]["admin"] = None
     return StressPlanConfig.model_validate(data)
 
 
@@ -503,6 +508,13 @@ def run(
         Path | None,
         typer.Option("--log-dir", help="Override OrderAgent log directory for correlation."),
     ] = None,
+    credentials_file: Annotated[
+        Path | None,
+        typer.Option(
+            "--credentials-file",
+            help="Override OrderAgent credentials JSON file (replaces inline preset users).",
+        ),
+    ] = None,
     fail_on_slo: Annotated[
         bool,
         typer.Option(
@@ -529,6 +541,7 @@ def run(
             model=model,
             output_dir=output_dir,
             log_dir=log_dir,
+            credentials_file=credentials_file,
         )
     except (FileNotFoundError, OSError, ValueError, ValidationError) as exc:
         console.print(Panel(str(exc), title="Invalid Stress Plan", border_style="red"))

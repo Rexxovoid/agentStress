@@ -1,0 +1,48 @@
+name: trilogy-local-smoke
+description: >-
+  Fast 12-second zero-auth smoke test targeting local OrderAgent (http://127.0.0.1:8000)
+  connected via plain HTTP to local llmGateWay (http://127.0.0.1:9000). Validates
+  /api/health and /api/catalog out-of-the-box for one-click tri-project verification.
+
+target:
+  kind: orderagent
+  base_url: http://127.0.0.1:8000
+  timeout_seconds: 30.0
+  connect_timeout_seconds: 5.0
+  max_connections: 20
+  max_keepalive_connections: 10
+  health_poll_interval_seconds: 2.0
+
+load:
+  model: closed_vu
+  shape: constant
+  duration_seconds: 12
+  vus: 3
+  think_time_min_ms: 100
+  think_time_max_ms: 250
+  seed: 42
+
+scenarios:
+  - name: catalog_browse
+    weight: 1.0
+    params:
+      categories:
+        - headphones
+        - mice
+        - keyboards
+
+slo:
+  max_error_rate: 0.01
+  max_p95_ms: 1500
+  max_p99_ms: 3000
+  min_rps: 2.0
+  max_cross_user_leaks: 0
+  max_5xx_rate: 0.0
+
+reporting:
+  output_dir: reports/trilogy_local_smoke
+  write_json: true
+  write_csv: true
+  write_markdown: true
+  write_html: true
+  correlate_orderagent_logs: true

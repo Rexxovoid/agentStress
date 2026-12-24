@@ -224,8 +224,11 @@ def test_dockerfile_and_dockerignore_hygiene() -> None:
     assert "FROM python:3.12-slim AS builder" in dockerfile_text
     assert "FROM python:3.12-slim AS runtime" in dockerfile_text
     assert "uv sync --locked" in dockerfile_text
+    assert "COPY presets ./presets" in dockerfile_text
     assert "USER agentstress" in dockerfile_text
     assert "HEALTHCHECK" in dockerfile_text
+    assert 'ENTRYPOINT ["/usr/local/bin/docker-entrypoint.sh"]' in dockerfile_text
+    assert "run|compare|mock-server|validate|presets|doctor|-*)" in dockerfile_text
 
     dockerignore_lines = {
         line.strip()

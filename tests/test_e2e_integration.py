@@ -65,7 +65,7 @@ class _BackgroundMockServer:
 def test_all_presets_match_registered_scenarios() -> None:
     registry = get_scenario_registry()
     preset_files = sorted(PRESETS_DIR.glob("*.yaml"))
-    assert len(preset_files) == 5
+    assert len(preset_files) == 8
     runner = CliRunner()
     for path in preset_files:
         plan = load_plan(path)
@@ -233,6 +233,57 @@ def test_full_e2e_llm_gateway_sse_streaming_cli_run(tmp_path: Path, stream_token
         assert summary.streaming_ttft.p95_ms > 0
         assert summary.avg_tokens_per_second is not None
         assert summary.avg_tokens_per_second > 0
+
+
+@pytest.mark.parametrize(
+    ("preset_name", "expected_kind"),
+    [
+        ("trilogy_local_smoke.yaml", "orderagent"),
+        ("trilogy_docker_smoke.yaml", "orderagent"),
+        ("trilogy_gateway_direct.yaml", "llm_gateway"),
+    ],
+)
+def test_e2e_trilogy_presets_execute_and_pass_slo(
+    tmp_path: Path,
+    preset_name: str,
+    expected_kind: str,
+) -> None:
+    reports_dir = tmp_path / preset_name.replace(".yaml", "")
+    cfg = MockServerConfig(
+        base_latency_ms=5.0,
+        jitter_ms=1.0,
+        stream_ttft_ms=10.0,
+        stream_tokens=8,
+        stream_token_delay_ms=2.0,
+    )
+
+    with _BackgroundMockServer(cfg) as srv:
+        cli_runner = CliRunner()
+        res = cli_runner.invoke(
+            cli.app,
+            [
+                "run",
+                str(PRESETS_DIR / preset_name),
+                "--url",
+                srv.base_url,
+                "--duration",
+                "1.5",
+                "--output-dir",
+                str(reports_dir),
+                "--no-progress",
+                "--fail-on-slo",
+            ],
+        )
+        assert res.exit_code == 0, res.output
+        assert "SLO PASSED" in res.output
+        run_dirs = [p for p in reports_dir.iterdir() if p.is_dir()]
+        assert len(run_dirs) == 1
+        summary = RunSummary.model_validate_json(
+            (run_dirs[0] / "summary.json").read_text(encoding="utf-8")
+        )
+        assert summary.target_kind == expected_kind
+        assert summary.total_requests > 0
+        assert summary.slo_passed is True
 
 
 async def test_orderagent_client_clears_conversation_on_reset_and_sends_csrf_on_get() -> None:
