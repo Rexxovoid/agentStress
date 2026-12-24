@@ -42,6 +42,9 @@ EXPECTED_PRESETS = (
     "orderagent_chaos_concurrency.yaml",
     "orderagent_mixed_enterprise.yaml",
     "llm_gateway_stream.yaml",
+    "trilogy_local_smoke.yaml",
+    "trilogy_gateway_direct.yaml",
+    "trilogy_docker_smoke.yaml",
 )
 
 
@@ -547,7 +550,7 @@ def test_cli_validate_invalid_yaml_fails_cleanly(tmp_path: Path) -> None:
     assert missing.exit_code == 1
 
 
-def test_cli_presets_command_lists_all_five() -> None:
+def test_cli_presets_command_lists_all_presets() -> None:
     runner = CliRunner()
     result = runner.invoke(cli.app, ["presets", "--dir", str(PRESETS_DIR)])
     assert result.exit_code == 0, result.output
@@ -555,6 +558,43 @@ def test_cli_presets_command_lists_all_five() -> None:
         assert preset_name in result.output
     assert "VALID" in result.output
     assert "INVALID" not in result.output
+
+
+def test_trilogy_and_gateway_presets_ports_models_and_slos() -> None:
+    gateway_stream = load_plan(PRESETS_DIR / "llm_gateway_stream.yaml")
+    assert gateway_stream.target.kind == "llm_gateway"
+    assert gateway_stream.target.base_url == "http://127.0.0.1:9000"
+    assert gateway_stream.target.chat_path == "/v1/chat/completions"
+    assert gateway_stream.target.stream is True
+    assert gateway_stream.target.api_key_env == "LLM_GATEWAY_API_KEY"
+
+    local_smoke = load_plan(PRESETS_DIR / "trilogy_local_smoke.yaml")
+    assert local_smoke.target.kind == "orderagent"
+    assert local_smoke.target.base_url == "http://127.0.0.1:8000"
+    assert local_smoke.target.users == []
+    assert 10.0 <= local_smoke.load.duration_seconds <= 15.0
+    assert [s.name for s in local_smoke.scenarios] == ["catalog_browse"]
+    assert local_smoke.slo.max_error_rate is not None and local_smoke.slo.max_error_rate <= 0.02
+    assert local_smoke.slo.max_p95_ms is not None
+
+    gw_direct = load_plan(PRESETS_DIR / "trilogy_gateway_direct.yaml")
+    assert gw_direct.target.kind == "llm_gateway"
+    assert gw_direct.target.base_url == "http://127.0.0.1:9000"
+    assert gw_direct.target.chat_path == "/v1/chat/completions"
+    assert gw_direct.target.stream is True
+    assert gw_direct.target.api_key_env == "LLM_GATEWAY_API_KEY"
+    assert gw_direct.target.model == "deepseek-v4-flash"
+    assert 10.0 <= gw_direct.load.duration_seconds <= 15.0
+    assert [s.name for s in gw_direct.scenarios] == ["llm_gateway_stream"]
+    assert gw_direct.slo.max_ttft_p95_ms is not None
+
+    docker_smoke = load_plan(PRESETS_DIR / "trilogy_docker_smoke.yaml")
+    assert docker_smoke.target.kind == "orderagent"
+    assert docker_smoke.target.base_url == "http://orderagent:8000"
+    assert docker_smoke.target.users == []
+    assert 10.0 <= docker_smoke.load.duration_seconds <= 15.0
+    assert [s.name for s in docker_smoke.scenarios] == ["catalog_browse"]
+    assert docker_smoke.slo.max_error_rate is not None and docker_smoke.slo.max_error_rate <= 0.02
 
 
 def test_cli_doctor_against_mock_asgi_app(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -639,6 +679,14 @@ def test_apply_cli_overrides() -> None:
     llm_plan = load_plan(PRESETS_DIR / "llm_gateway_stream.yaml")
     llm_updated = cli.apply_cli_overrides(llm_plan, model="gpt-4o-mini")
     assert llm_updated.target.model == "gpt-4o-mini"
+
+    creds_updated = cli.apply_cli_overrides(
+        base_plan,
+        credentials_file="runtime/auth/demo_credentials.json",
+    )
+    assert creds_updated.target.credentials_file == "runtime/auth/demo_credentials.json"
+    assert creds_updated.target.users == []
+    assert creds_updated.target.admin is None
 
     with pytest.raises(ValueError, match="Invalid --shape"):
         cli.apply_cli_overrides(base_plan, shape="triangular")

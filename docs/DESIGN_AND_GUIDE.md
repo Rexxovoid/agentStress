@@ -196,15 +196,18 @@ uv run agentstress run presets/llm_gateway_stream.yaml `
   --fail-on-slo
 ```
 
-### 5. 5 套内置 YAML 预设速查
+### 5. 8 套内置 YAML 预设速查
 
 | 预设文件 | 目标 | 负载模型 / 曲线 | 核心验证目标 |
 |---|---|---|---|
-| `presets/orderagent_smoke.yaml` | `orderagent` | `closed_vu` / `constant`（3 VU, 15s） | 冒烟快检：目录浏览、多轮质量排障、显式人工 |
-| `presets/orderagent_step_breakpoint.yaml` | `orderagent` | `closed_vu` / `step`（5→10→20→30 VU） | 阶梯爬坡定位单机饱和拐点与长尾延迟放大 |
-| `presets/orderagent_chaos_concurrency.yaml` | `orderagent` | `closed_vu` / `constant`（6 VU, 45s） | 同会话 `409` 锁竞争、幂等重放/冲突、安全快转、跨用户零泄露 |
-| `presets/orderagent_mixed_enterprise.yaml` | `orderagent` | `open_rps` / `ramp`（Poisson 到达） | 贴近真实流量的全链路混合压测（含商城 + Admin 演化并发读写） |
-| `presets/llm_gateway_stream.yaml` | `llm_gateway` | `open_rps` / `constant`（SSE 流式） | 面向未来 LLM Gateway 的 TTFT / TPOT / ITL / 吞吐与限流韧性压测 |
+| `presets/orderagent_smoke.yaml` | `orderagent` (`:8000`) | `closed_vu` / `constant`（3 VU, 15s） | 冒烟快检：目录浏览、多轮质量排障、显式人工（配合 `--credentials-file` 或 mock） |
+| `presets/orderagent_step_breakpoint.yaml` | `orderagent` (`:8000`) | `closed_vu` / `step`（5→10→20→30 VU） | 阶梯爬坡定位单机饱和拐点与长尾延迟放大 |
+| `presets/orderagent_chaos_concurrency.yaml` | `orderagent` (`:8000`) | `closed_vu` / `constant`（6 VU, 45s） | 同会话 `409` 锁竞争、幂等重放/冲突、安全快转、跨用户零泄露 |
+| `presets/orderagent_mixed_enterprise.yaml` | `orderagent` (`:8000`) | `open_rps` / `ramp`（Poisson 到达） | 贴近真实流量的全链路混合压测（含商城 + Admin 演化并发读写） |
+| `presets/llm_gateway_stream.yaml` | `llm_gateway` (`:9000`) | `open_rps` / `constant`（SSE 流式） | 面向 `llmGateWay` 的 TTFT / TPOT / ITL / 吞吐与限流韧性压测 |
+| `presets/trilogy_local_smoke.yaml` | `orderagent` (`127.0.0.1:8000`) | `closed_vu` / `constant`（3 VU, 12s） | 三项目本机直连零认证一键冒烟（`/api/health` + `/api/catalog`） |
+| `presets/trilogy_gateway_direct.yaml` | `llm_gateway` (`127.0.0.1:9000`) | `open_rps` / `constant`（2 RPS, 12s, `deepseek-v4-flash`） | 三项目直压 `llmGateWay` SSE 流式与缓存命中验证 |
+| `presets/trilogy_docker_smoke.yaml` | `orderagent` (`orderagent:8000`) | `closed_vu` / `constant`（3 VU, 12s） | `compose.trilogy.yaml` Docker 内网一键冒烟验证 |
 
 ### 6. 每次运行生成的 7 份产物说明（位于 `<output_dir>/<run_id>/`）
 
